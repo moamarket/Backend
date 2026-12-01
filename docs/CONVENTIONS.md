@@ -79,6 +79,12 @@
 - 예외는 `catch (Exception e)`로 뭉뚱그려 잡지 말고 예외 종류를 명시한다
 - 주석: `//` 뒤에 공백 한 칸. 코드 옆 주석은 코드와 최소 공백 두 칸 띄운다
 - 실행되는 코드만 남기고 커밋한다
+- 패키지 구조 (D-43): `com.moa.domain.{기능}` 아래를 계층으로 나눈다. 공통은 `com.moa.global`
+  - `controller`, `service`, `repository`, `entity`
+  - `dto/request`, `dto/response`: API 입출력. `dto` 바로 아래는 쿼리 결과용 레코드 (예: `ActiveClaimView`)
+  - 그 밖의 역할은 이름 그대로 폴더를 만든다 (예: `claim/scheduler`, `image/storage`)
+  - `global/config`, `global/error`, `global/filter`
+  - 테스트는 기능 폴더(`com.moa.domain.{기능}`)에 두고, 클래스 하나만 보는 단위 테스트는 그 클래스와 같은 패키지에 둔다
 
 ### 프론트엔드
 - 파일명은 기능을 알 수 있는 단어, 첫 글자 소문자, 카멜 케이스. 예) `sampleComponent.jsx`
