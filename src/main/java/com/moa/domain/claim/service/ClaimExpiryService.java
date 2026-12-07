@@ -41,17 +41,23 @@ public class ClaimExpiryService {
             return false;
         }
         ClaimTarget target = found.get();
-        // 신고, 입금확인, 입금 안 됨과 같은 상품 행 락에 한 줄로 선다 (notes 4번)
-        productRepository.findByIdForUpdate(target.productId())
-                .orElseThrow(() -> new IllegalStateException("당첨의 상품이 없음: " + target.productId()));
+        lockProduct(target);
         // 시각은 락을 잡은 뒤에 읽는다
         LocalDateTime now = now();
+        // 조건부 UPDATE: WON이고 마감이 지났을 때만 EXPIRED로 바뀐다.
         // 겹친 실행이나 먼저 커밋된 신고가 있으면 0행이라 아무것도 안 한다 (AC-4, AC-5)
-        if (claimRepository.expire(claimId, now) != 1) {
+        boolean expiredNow = claimRepository.expire(claimId, now) == 1;
+        if (!expiredNow) {
             return false;
         }
         claimService.releaseEndedClaim(target.productId(), target.postId(), claimId, target.buyerId(), now);
         return true;
+    }
+
+    // 신고, 입금확인, 입금 안 됨과 같은 상품 행 락에 한 줄로 선다 (notes 4번)
+    private void lockProduct(ClaimTarget target) {
+        productRepository.findByIdForUpdate(target.productId())
+                .orElseThrow(() -> new IllegalStateException("당첨의 상품이 없음: " + target.productId()));
     }
 
     // 마이크로초로 잘라 DB datetime(6)에 저장된 값과 같게 한다
