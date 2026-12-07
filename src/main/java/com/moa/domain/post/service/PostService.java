@@ -21,6 +21,7 @@ import com.moa.domain.user.entity.User;
 import com.moa.domain.user.repository.UserRepository;
 import com.moa.global.error.ApiException;
 import com.moa.global.error.ErrorCode;
+import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -35,6 +36,7 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class PostService {
 
+    private final Clock clock;
     private final UserRepository userRepository;
     private final SalePostRepository salePostRepository;
     private final PostImageRepository postImageRepository;
@@ -47,7 +49,7 @@ public class PostService {
         requireNoDuplicateItemNo(request.products());
         User seller = userRepository.getReferenceById(sellerId);
         SalePost post = salePostRepository.save(
-                SalePost.draft(seller, request.title(), request.content(), LocalDateTime.now()));
+                SalePost.draft(seller, request.title(), request.content(), now()));
         saveImages(post, request.imageKeys());
         saveProducts(post, request.products());
         return new PostCreateResponse(post.getId(), post.getStatus());
@@ -76,8 +78,7 @@ public class PostService {
     // 같은 요청을 여러 번 보내도 결과가 같다. 이미 OPEN이면 200이고 opened_at은 처음 값 그대로 (03 문서 AC-10)
     @Transactional
     public PostStatusResponse openPost(Long sellerId, Long postId) {
-        // DB 컬럼 정밀도(마이크로초)에 맞춰 두어 응답 값과 나중에 조회한 값이 같게 한다
-        LocalDateTime now = LocalDateTime.now().truncatedTo(ChronoUnit.MICROS);
+        LocalDateTime now = now();
         if (salePostRepository.open(postId, sellerId, now) == 1) {
             return new PostStatusResponse(PostStatus.OPEN, now);
         }
@@ -162,5 +163,10 @@ public class PostService {
         if (ProductRequest.hasDuplicateItemNo(products)) {
             throw new ApiException(ErrorCode.DUPLICATE_ITEM_NO);
         }
+    }
+
+    // DB 컬럼 정밀도(마이크로초)에 맞춰 두어 응답 값과 나중에 조회한 값이 같게 한다
+    private LocalDateTime now() {
+        return LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS);
     }
 }
