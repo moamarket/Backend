@@ -20,8 +20,9 @@
 - 3~6번 기능의 열린 질문은 모두 확정됨 (D-37~D-40).
 
 ## 진행 중: 공부용 가독성 리팩토링 (D-44)
-- 1차 입금 도메인 끝 (`learning/refactor-01-deposit-readability.md`). 정수가 읽어 본 뒤 나머지 도메인으로 넓힐지 정함.
-- 넓힐 때 같이 할 것: 다른 서비스 생성자를 `@RequiredArgsConstructor`로, `LocalDateTime.now()`를 쓰는 PostService, AuthService를 `Clock`으로 맞추기.
+- 전체 코드를 난이도 순 7개 파트로 나눠 하나씩 리팩토링하고 정수가 공부함. 파트마다 이슈, 브랜치, PR, `learning/refactor-0N-*.md`
+- 1 공통 에러와 이미지, 2 user, 3 auth, 4 post, 5 comment와 feed, 6 claim과 스케줄러, 7 입금(#48, 끝)
+- 공통 기준: Lombok 생성자, 시각은 `Clock`, 이름 있는 변수와 메서드, 주석은 "왜" 먼저
 
 ## 정수 확인을 기다리는 것
 - D-36(JPA ddl-auto로 시작, 배포 전 Flyway)은 Claude 기본값.
