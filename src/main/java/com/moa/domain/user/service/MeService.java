@@ -10,22 +10,17 @@ import com.moa.domain.user.entity.User;
 import com.moa.domain.user.repository.AddressRepository;
 import com.moa.domain.user.repository.SellerProfileRepository;
 import com.moa.domain.user.repository.UserRepository;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
+@RequiredArgsConstructor
 public class MeService {
 
     private final UserRepository userRepository;
     private final AddressRepository addressRepository;
     private final SellerProfileRepository sellerProfileRepository;
-
-    public MeService(UserRepository userRepository, AddressRepository addressRepository,
-            SellerProfileRepository sellerProfileRepository) {
-        this.userRepository = userRepository;
-        this.addressRepository = addressRepository;
-        this.sellerProfileRepository = sellerProfileRepository;
-    }
 
     @Transactional(readOnly = true)
     public MeResponse getMe(Long userId) {

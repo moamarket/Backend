@@ -5,6 +5,7 @@ import com.moa.domain.user.dto.response.MeResponse;
 import com.moa.domain.user.dto.response.SellerProfileResponse;
 import com.moa.domain.user.service.MeService;
 import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -15,13 +16,10 @@ import org.springframework.web.bind.annotation.RestController;
 // 세션의 principal은 회원 id(Long). 요청 본문의 id는 받지 않아 남의 정보를 바꿀 수 없다
 @RestController
 @RequestMapping("/api/me")
+@RequiredArgsConstructor
 public class MeController {
 
     private final MeService meService;
-
-    public MeController(MeService meService) {
-        this.meService = meService;
-    }
 
     @GetMapping
     public MeResponse getMe(@AuthenticationPrincipal Long userId) {

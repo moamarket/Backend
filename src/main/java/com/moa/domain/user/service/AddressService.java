@@ -10,6 +10,7 @@ import com.moa.domain.user.repository.UserRepository;
 import com.moa.global.error.ApiException;
 import com.moa.global.error.ErrorCode;
 import java.util.List;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -17,17 +18,13 @@ import org.springframework.transaction.annotation.Transactional;
 // 같은 사용자의 요청이 한 줄로 서서 "기본 정확히 1개"와 "최대 10개"가 동시 요청에도 지켜진다.
 // 락을 먼저 잡은 뒤에 배송지를 읽으므로, 앞 요청이 커밋한 결과를 보고 판단한다
 @Service
+@RequiredArgsConstructor
 public class AddressService {
 
     public static final int MAX_ADDRESS_COUNT = 10;
 
     private final UserRepository userRepository;
     private final AddressRepository addressRepository;
-
-    public AddressService(UserRepository userRepository, AddressRepository addressRepository) {
-        this.userRepository = userRepository;
-        this.addressRepository = addressRepository;
-    }
 
     @Transactional(readOnly = true)
     public List<AddressResponse> getAddresses(Long userId) {
