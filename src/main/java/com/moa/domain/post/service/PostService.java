@@ -61,17 +61,12 @@ public class PostService {
     public PostDetailResponse updatePost(Long sellerId, Long postId, PostUpdateRequest request) {
         SalePost post = salePostRepository.findMyPostForUpdate(postId, sellerId)
                 .orElseThrow(() -> new ApiException(ErrorCode.POST_NOT_FOUND));
+        // products를 안 보냈으면(null) 상품은 그대로 둔다
         if (request.products() != null) {
-            if (!post.isDraft()) {
-                throw new ApiException(ErrorCode.PRODUCTS_LOCKED);
-            }
-            requireNoDuplicateItemNo(request.products());
-            productRepository.deleteByPostId(postId);
-            saveProducts(post, request.products());
+            replaceProducts(post, request.products());
         }
         post.changeText(request.title(), request.content());
-        postImageRepository.deleteByPostId(postId);
-        saveImages(post, request.imageKeys());
+        replaceImages(post, request.imageKeys());
         return toDetail(post);
     }
 
@@ -90,7 +85,8 @@ public class PostService {
         };
     }
 
-    // OPEN에서만 닫는다. 이미 CLOSED면 200 (멱등), DRAFT면 409
+    // OPEN에서만 닫는다. 이미 CLOSED면 200 (멱등), DRAFT면 409.
+    // 조건부 UPDATE를 먼저 하고 결과 상태를 읽는다. 내가 닫았든 이미 닫혀 있었든 CLOSED면 성공이다
     @Transactional
     public PostStatusResponse closePost(Long sellerId, Long postId) {
         salePostRepository.close(postId, sellerId);
@@ -99,11 +95,6 @@ public class PostService {
             throw new ApiException(ErrorCode.POST_STATUS_CONFLICT);
         }
         return new PostStatusResponse(post.getStatus(), post.getOpenedAt());
-    }
-
-    private SalePost findMyPost(Long sellerId, Long postId) {
-        return salePostRepository.findByIdAndSellerId(postId, sellerId)
-                .orElseThrow(() -> new ApiException(ErrorCode.POST_NOT_FOUND));
     }
 
     // 비로그인이면 viewerId가 null. DRAFT는 작성자에게만 보이고 남에게는 없는 글과 같은 404 (03 문서 AC-13)
@@ -122,10 +113,14 @@ public class PostService {
         return salePostRepository.findMyPosts(sellerId);
     }
 
+    private SalePost findMyPost(Long sellerId, Long postId) {
+        return salePostRepository.findByIdAndSellerId(postId, sellerId)
+                .orElseThrow(() -> new ApiException(ErrorCode.POST_NOT_FOUND));
+    }
+
     private PostDetailResponse toDetail(SalePost post) {
         List<PostImageResponse> images = postImageRepository.findByPostIdOrderBySortOrderAsc(post.getId()).stream()
-                .map(image -> new PostImageResponse(image.getImageKey(), imageStorage.urlOf(image.getImageKey()),
-                        image.getSortOrder()))
+                .map(this::toImageResponse)
                 .toList();
         List<ProductResponse> products = productRepository.findByPostIdOrderByIdAsc(post.getId()).stream()
                 .map(ProductResponse::from)
@@ -133,6 +128,27 @@ public class PostService {
         return new PostDetailResponse(post.getId(), post.getTitle(), post.getContent(), post.getStatus(),
                 post.getOpenedAt(), post.getSeller().getNickname(), images, products, post.getShippingFee(),
                 post.getRemoteShippingFee());
+    }
+
+    // DRAFT일 때만 지우고 새로 넣는다. OPEN 뒤에는 댓글과 당첨이 상품을 가리키고 있어서 막는다
+    private void replaceProducts(SalePost post, List<ProductRequest> products) {
+        if (!post.isDraft()) {
+            throw new ApiException(ErrorCode.PRODUCTS_LOCKED);
+        }
+        requireNoDuplicateItemNo(products);
+        productRepository.deleteByPostId(post.getId());
+        saveProducts(post, products);
+    }
+
+    private void replaceImages(SalePost post, List<String> imageKeys) {
+        postImageRepository.deleteByPostId(post.getId());
+        saveImages(post, imageKeys);
+    }
+
+    // DB에는 키만 있다. 브라우저가 쓸 URL은 저장소가 만든다 (로컬이면 /images/키, S3면 CDN 주소)
+    private PostImageResponse toImageResponse(PostImage image) {
+        String imageKey = image.getImageKey();
+        return new PostImageResponse(imageKey, imageStorage.urlOf(imageKey), image.getSortOrder());
     }
 
     // sort_order는 보낸 순서 그대로
@@ -152,11 +168,16 @@ public class PostService {
             productRepository.saveAllAndFlush(products);
         } catch (DataIntegrityViolationException e) {
             // 대소문자만 다른 번호처럼 DB 정렬 규칙(collation)에서만 겹치는 경우가 여기로 온다
-            if (String.valueOf(e.getMostSpecificCause().getMessage()).contains(Product.UK_POST_ITEM_NO)) {
+            if (isItemNoDuplicate(e)) {
                 throw new ApiException(ErrorCode.DUPLICATE_ITEM_NO);
             }
             throw e;
         }
+    }
+
+    // 어느 유니크 제약에 걸렸는지는 DB 에러 메시지 안의 제약 이름으로 구분한다
+    private boolean isItemNoDuplicate(DataIntegrityViolationException e) {
+        return String.valueOf(e.getMostSpecificCause().getMessage()).contains(Product.UK_POST_ITEM_NO);
     }
 
     private void requireNoDuplicateItemNo(List<ProductRequest> products) {
