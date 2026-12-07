@@ -13,27 +13,23 @@ import com.moa.domain.user.repository.SellerProfileRepository;
 import com.moa.domain.user.repository.UserRepository;
 import com.moa.global.error.ApiException;
 import com.moa.global.error.ErrorCode;
+import java.time.Clock;
 import java.time.LocalDateTime;
+import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
+@RequiredArgsConstructor
 public class AuthService {
 
+    private final Clock clock;
     private final UserRepository userRepository;
     private final SellerProfileRepository sellerProfileRepository;
     private final AddressRepository addressRepository;
     private final PasswordEncoder passwordEncoder;
-
-    public AuthService(UserRepository userRepository, SellerProfileRepository sellerProfileRepository,
-            AddressRepository addressRepository, PasswordEncoder passwordEncoder) {
-        this.userRepository = userRepository;
-        this.sellerProfileRepository = sellerProfileRepository;
-        this.addressRepository = addressRepository;
-        this.passwordEncoder = passwordEncoder;
-    }
 
     // users와 기본 배송지는 한 트랜잭션. 하나라도 실패하면 둘 다 안 생긴다
     @Transactional
@@ -71,7 +67,7 @@ public class AuthService {
     private User saveUser(String loginId, String password, Role role, String nickname,
             String realName, String phone) {
         User user = new User(loginId, passwordEncoder.encode(password), role, nickname,
-                realName, phone, LocalDateTime.now());
+                realName, phone, LocalDateTime.now(clock));
         // 먼저 조회해서 막지 않는다. 조회와 저장 사이에 다른 요청이 끼어들 수 있어서
         // DB 유니크 제약을 최종 방어선으로 두고 그 예외를 409로 바꾼다
         try {

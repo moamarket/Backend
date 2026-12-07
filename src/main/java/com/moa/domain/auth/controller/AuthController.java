@@ -12,6 +12,7 @@ import com.moa.domain.user.entity.User;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -24,15 +25,11 @@ import org.springframework.web.bind.annotation.RestController;
 // 로그아웃(POST /api/auth/logout)은 SecurityConfig의 logout 설정이 처리한다
 @RestController
 @RequestMapping("/api/auth")
+@RequiredArgsConstructor
 public class AuthController {
 
     private final AuthService authService;
     private final SessionLoginHandler sessionLoginHandler;
-
-    public AuthController(AuthService authService, SessionLoginHandler sessionLoginHandler) {
-        this.authService = authService;
-        this.sessionLoginHandler = sessionLoginHandler;
-    }
 
     // 가입 API를 역할별로 나눠 요청 본문의 role 값을 믿지 않는다
     @PostMapping("/signup/buyer")

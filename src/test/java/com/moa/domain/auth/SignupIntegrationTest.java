@@ -79,7 +79,6 @@ class SignupIntegrationTest extends IntegrationTestSupport {
         body.put("status", "SUSPENDED");
         body.put("privacyAgreedAt", "2000-01-01T00:00:00");
 
-        LocalDateTime before = LocalDateTime.now().minusSeconds(1);
         mockMvc.perform(jsonPost("/api/auth/signup/buyer", body))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.role").value("BUYER"));
@@ -88,7 +87,8 @@ class SignupIntegrationTest extends IntegrationTestSupport {
         assertThat(user.get("role")).isEqualTo("BUYER");
         assertThat(user.get("status")).isEqualTo("ACTIVE");
         LocalDateTime agreedAt = jdbcTemplate.queryForObject("select privacy_agreed_at from users", LocalDateTime.class);
-        assertThat(agreedAt).isAfter(before);
+        // 요청 본문의 2000년 값이 아니라 서버 시계(테스트에서는 고정 시계)의 시각
+        assertThat(agreedAt).isEqualTo(FIXED_NOW);
         assertThat(countRows("seller_profile")).isZero();
     }
 

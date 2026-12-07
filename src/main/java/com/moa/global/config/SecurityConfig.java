@@ -22,6 +22,10 @@ import org.springframework.security.web.csrf.CsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 import tools.jackson.databind.json.JsonMapper;
 
+// 요청 하나가 컨트롤러에 닿기 전에 지나가는 보안 필터들의 설정.
+// 순서: 세션에서 로그인 정보 꺼내기 -> CSRF 토큰 확인(POST, PUT, DELETE) -> ActiveUserFilter(정지 회원 차단)
+//       -> URL 규칙(authorizeHttpRequests)으로 권한 확인 -> 컨트롤러.
+// 로그인이 필요한데 안 했으면 401, 역할이 안 맞으면 403을 JSON으로 쓴다 (컨트롤러 밖이라 GlobalExceptionHandler가 못 잡음)
 @Configuration
 public class SecurityConfig {
 
@@ -43,6 +47,7 @@ public class SecurityConfig {
                 .logout(logout -> logout
                         .logoutUrl("/api/auth/logout")
                         .logoutSuccessHandler(new HttpStatusReturningLogoutSuccessHandler(HttpStatus.NO_CONTENT)))
+                // URL 규칙은 위에서부터 처음 맞는 하나만 쓴다. 그래서 좁은 규칙을 넓은 규칙보다 먼저 둔다
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/auth/**", "/error").permitAll()
                         // 구매자는 인스타 링크로 들어와 로그인 없이 글과 사진을 본다 (DRAFT는 서비스가 404로 막는다)
