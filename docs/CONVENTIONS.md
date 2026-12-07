@@ -79,6 +79,7 @@
 - 예외는 `catch (Exception e)`로 뭉뚱그려 잡지 말고 예외 종류를 명시한다
 - 주석: `//` 뒤에 공백 한 칸. 코드 옆 주석은 코드와 최소 공백 두 칸 띄운다
 - 실행되는 코드만 남기고 커밋한다
+- 의존성 주입은 생성자 주입. 생성자는 Lombok `@RequiredArgsConstructor`로 만들고 주입받는 필드는 `private final`로 둔다 (D-44)
 - 패키지 구조 (D-43): `com.moa.domain.{기능}` 아래를 계층으로 나눈다. 공통은 `com.moa.global`
   - `controller`, `service`, `repository`, `entity`
   - `dto/request`, `dto/response`: API 입출력. `dto` 바로 아래는 쿼리 결과용 레코드 (예: `ActiveClaimView`)
