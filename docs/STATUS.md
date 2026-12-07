@@ -1,6 +1,6 @@
 # 작업 현황 (새 Claude가 이어받을 때 먼저 읽기)
 
-> 2026-11-16 기준. 상태가 바뀌면 이 파일을 고친다.
+> 2026-12-07 기준. 상태가 바뀌면 이 파일을 고친다.
 
 ## 지금 어디까지
 - Phase 0~4 끝 (기획, 리서치, ERD v2 승인, 면접 질문, 하네스). 지금은 **Phase 5 단계별 구현**.
@@ -18,6 +18,10 @@
 | #31 | 5분 만료와 차순위 승계 | #41 | features/06-expiry.md | learning/06-expiry.md |
 
 - 3~6번 기능의 열린 질문은 모두 확정됨 (D-37~D-40).
+
+## 진행 중: 공부용 가독성 리팩토링 (D-44)
+- 1차 입금 도메인 끝 (`learning/refactor-01-deposit-readability.md`). 정수가 읽어 본 뒤 나머지 도메인으로 넓힐지 정함.
+- 넓힐 때 같이 할 것: 다른 서비스 생성자를 `@RequiredArgsConstructor`로, `LocalDateTime.now()`를 쓰는 PostService, AuthService를 `Clock`으로 맞추기.
 
 ## 정수 확인을 기다리는 것
 - D-36(JPA ddl-auto로 시작, 배포 전 Flyway)은 Claude 기본값.
