@@ -28,16 +28,23 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
-// 입금완료 신고, 판매자 입금확인, 입금 안 됨 (05 문서).
-// 모든 동작은 product 행 FOR UPDATE를 먼저 잡고 claim을 조건부 UPDATE한다 (claim-implementation-notes 4번).
-// 격리 수준은 READ COMMITTED. 잠글 상품 id를 알려고 락 전에 claim을 한 번 읽는데, REPEATABLE READ면 그 순간
-// 스냅샷이 잡혀 락 뒤의 일반 SELECT가 방금 커밋된 주문, 배송지 변경을 못 본다 (05 테스트 계획 4장).
-// 락 뒤에 읽는 값이 늘 최신 커밋이어야 진 요청이 200과 같은 주문을 돌려준다 (notes 7번)
+// 구매자의 [입금완료], 판매자의 [입금확인]과 [입금 안 됨]을 처리한다 (05 문서).
+//
+// 세 메서드는 같은 순서로 읽으면 된다.
+// 1. 당첨(claim)을 찾고 요청한 사람이 당사자인지 본다
+// 2. 상품(product) 행을 FOR UPDATE로 잠근다. 같은 상품에 대한 요청은 여기서 한 줄로 선다
+// 3. claim을 조건부 UPDATE한다. 바뀐 행이 1이면 이 요청이 처리하고, 0이면 이미 처리된 결과를 돌려준다
+//
+// 격리 수준을 READ COMMITTED로 바꾼 이유: 잠글 상품 id를 알려고 락 전에 claim을 한 번 읽는다.
+// MySQL 기본값인 REPEATABLE READ면 그 첫 읽기 때 스냅샷이 고정돼서, 락을 기다린 뒤에도 앞 요청이
+// 방금 커밋한 주문을 못 본다. READ COMMITTED는 읽을 때마다 최신 커밋을 본다 (05 테스트 계획 4장)
 @Service
+@RequiredArgsConstructor
 public class DepositService {
 
     public static final String THANKS_MESSAGE = "구매감사합니다. 예쁘게 포장해서 전달드릴게요 💓";
@@ -54,23 +61,6 @@ public class DepositService {
     private final RemoteAreaZipCodes remoteAreaZipCodes;
     private final ClaimService claimService;
 
-    public DepositService(Clock clock, ClaimRepository claimRepository, ProductRepository productRepository,
-            SalePostRepository salePostRepository, CommentRepository commentRepository,
-            UserRepository userRepository, AddressRepository addressRepository,
-            PurchaseOrderRepository purchaseOrderRepository, RemoteAreaZipCodes remoteAreaZipCodes,
-            ClaimService claimService) {
-        this.clock = clock;
-        this.claimService = claimService;
-        this.claimRepository = claimRepository;
-        this.productRepository = productRepository;
-        this.salePostRepository = salePostRepository;
-        this.commentRepository = commentRepository;
-        this.userRepository = userRepository;
-        this.addressRepository = addressRepository;
-        this.purchaseOrderRepository = purchaseOrderRepository;
-        this.remoteAreaZipCodes = remoteAreaZipCodes;
-    }
-
     // 한 트랜잭션으로 신고, 주문 스냅샷, DEPOSIT_REPORT 댓글 (05 문서 AC-4). 외부 호출은 없다
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public ReportResponse report(Long buyerId, Long claimId) {
@@ -83,15 +73,19 @@ public class DepositService {
         // 시각은 락을 잡은 뒤에 읽는다. 락을 기다린 시간만큼 앞선 시각으로 판정하지 않는다
         LocalDateTime now = now();
 
-        if (claimRepository.report(claimId, buyerId, now) == 1) {
-            PurchaseOrder order = createOrder(target, price, now);
-            commentRepository.save(Comment.depositReport(salePostRepository.getReferenceById(target.postId()),
-                    userRepository.getReferenceById(buyerId), commentRepository.getReferenceById(target.commentId()),
-                    now));
-            return new ReportResponse(claimId, ClaimStatus.REPORTED, now, OrderSummary.from(order));
+        // 조건부 UPDATE: WON이고 마감 전일 때만 REPORTED로 바뀐다. 바뀐 행 수가 1이면 이 요청이 이긴 것
+        boolean reportedNow = claimRepository.report(claimId, buyerId, now) == 1;
+        if (!reportedNow) {
+            return answerReportAlreadyHandled(claimId);
         }
+        PurchaseOrder order = createOrder(target, price, now);
+        writeDepositReportComment(target, now);
+        return new ReportResponse(claimId, ClaimStatus.REPORTED, now, OrderSummary.from(order));
+    }
 
-        // 진 요청. 앞 요청이 커밋한 뒤 product 락을 얻었으므로 지금 읽으면 그 결과가 보인다
+    // 신고가 바뀌지 않은 경우. 같은 버튼을 먼저 누른 요청이 이미 처리했거나, 마감이 지났거나, 상태가 다르다.
+    // 앞 요청이 커밋한 뒤에 product 락을 얻었으므로 지금 읽으면 그 결과가 보인다
+    private ReportResponse answerReportAlreadyHandled(Long claimId) {
         Claim claim = findClaim(claimId);
         ClaimStatus status = claim.getStatus();
         if (status == ClaimStatus.REPORTED || status == ClaimStatus.CONFIRMED) {
@@ -113,16 +107,20 @@ public class DepositService {
         lockProduct(target);
         LocalDateTime now = now();
 
-        if (claimRepository.confirm(claimId, now) == 1) {
-            if (productRepository.markSold(target.productId(), claimId) != 1) {
-                throw new IllegalStateException("상품 " + target.productId() + "을 판매 완료로 바꾸지 못함");
-            }
-            commentRepository.save(Comment.system(salePostRepository.getReferenceById(target.postId()),
-                    userRepository.getReferenceById(sellerId), commentRepository.getReferenceById(target.commentId()),
-                    THANKS_MESSAGE, now));
-            return new ConfirmResponse(claimId, ClaimStatus.CONFIRMED, now);
+        // 조건부 UPDATE: REPORTED일 때만 CONFIRMED로 바뀐다
+        boolean confirmedNow = claimRepository.confirm(claimId, now) == 1;
+        if (!confirmedNow) {
+            return answerConfirmAlreadyHandled(claimId);
         }
+        if (productRepository.markSold(target.productId(), claimId) != 1) {
+            throw new IllegalStateException("상품 " + target.productId() + "을 판매 완료로 바꾸지 못함");
+        }
+        writeThanksComment(target, now);
+        return new ConfirmResponse(claimId, ClaimStatus.CONFIRMED, now);
+    }
 
+    // 확인이 바뀌지 않은 경우. 이미 확인했으면 처음 확인한 시각을 그대로 돌려준다 (중복 클릭)
+    private ConfirmResponse answerConfirmAlreadyHandled(Long claimId) {
         Claim claim = findClaim(claimId);
         if (claim.getStatus() == ClaimStatus.CONFIRMED) {
             return new ConfirmResponse(claimId, ClaimStatus.CONFIRMED, claim.getConfirmedAt());
@@ -138,14 +136,19 @@ public class DepositService {
         lockProduct(target);
         LocalDateTime now = now();
 
-        if (claimRepository.reject(claimId, now) == 1) {
-            // 만료와 같은 승계 로직 (06 문서 AC-9)
-            RejectResponse.NextClaim nextClaim = claimService.releaseEndedClaim(target.productId(), target.postId(),
-                    claimId, target.buyerId(), now).map(RejectResponse.NextClaim::from).orElse(null);
-            return new RejectResponse(claimId, ClaimStatus.REJECTED, nextClaim);
+        // 조건부 UPDATE: REPORTED일 때만 REJECTED로 바뀐다
+        boolean rejectedNow = claimRepository.reject(claimId, now) == 1;
+        if (!rejectedNow) {
+            return answerRejectAlreadyHandled(claimId);
         }
+        // 입금 기한이 지나 만료됐을 때와 같은 로직으로 다음 순번 댓글에 당첨을 넘긴다 (06 문서 AC-9)
+        RejectResponse.NextClaim nextClaim = claimService.releaseEndedClaim(target.productId(), target.postId(),
+                claimId, target.buyerId(), now).map(RejectResponse.NextClaim::from).orElse(null);
+        return new RejectResponse(claimId, ClaimStatus.REJECTED, nextClaim);
+    }
 
-        // 다시 누른 요청은 승계를 또 하지 않는다 (05 문서 AC-19). 그 사이 승계된 claim은 피드에서 본다
+    // 다시 누른 요청은 당첨을 또 넘기지 않는다 (05 문서 AC-19). 그 사이 넘겨진 당첨은 피드에서 본다
+    private RejectResponse answerRejectAlreadyHandled(Long claimId) {
         if (findClaim(claimId).getStatus() == ClaimStatus.REJECTED) {
             return new RejectResponse(claimId, ClaimStatus.REJECTED, null);
         }
@@ -188,6 +191,22 @@ public class DepositService {
                 : post.getShippingFee();
         return purchaseOrderRepository.save(PurchaseOrder.snapshot(claimRepository.getReferenceById(target.claimId()),
                 buyer, address, price, shippingFee, now));
+    }
+
+    // 구매자의 당첨 댓글 아래에 "입금완료" 댓글을 단다. 작성자는 구매자
+    private void writeDepositReportComment(ClaimTarget target, LocalDateTime now) {
+        SalePost post = salePostRepository.getReferenceById(target.postId());
+        User buyer = userRepository.getReferenceById(target.buyerId());
+        Comment winnerComment = commentRepository.getReferenceById(target.commentId());
+        commentRepository.save(Comment.depositReport(post, buyer, winnerComment, now));
+    }
+
+    // 구매자의 당첨 댓글 아래에 감사 댓글을 단다. 작성자는 판매자
+    private void writeThanksComment(ClaimTarget target, LocalDateTime now) {
+        SalePost post = salePostRepository.getReferenceById(target.postId());
+        User seller = userRepository.getReferenceById(target.sellerId());
+        Comment winnerComment = commentRepository.getReferenceById(target.commentId());
+        commentRepository.save(Comment.system(post, seller, winnerComment, THANKS_MESSAGE, now));
     }
 
     private Product lockProduct(ClaimTarget target) {
