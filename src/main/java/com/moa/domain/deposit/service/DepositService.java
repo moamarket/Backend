@@ -68,13 +68,19 @@ public class DepositService {
         // 시각은 락을 잡은 뒤에 읽는다. 락을 기다린 시간만큼 앞선 시각으로 판정하지 않는다
         LocalDateTime now = now();
 
-        if (claimRepository.report(claimId, buyerId, now) == 1) {
-            PurchaseOrder order = createOrder(target, price, now);
-            writeDepositReportComment(target, now);
-            return new ReportResponse(claimId, ClaimStatus.REPORTED, now, OrderSummary.from(order));
+        // 조건부 UPDATE: WON이고 마감 전일 때만 REPORTED로 바뀐다. 바뀐 행 수가 1이면 이 요청이 이긴 것
+        boolean reportedNow = claimRepository.report(claimId, buyerId, now) == 1;
+        if (!reportedNow) {
+            return answerReportAlreadyHandled(claimId);
         }
+        PurchaseOrder order = createOrder(target, price, now);
+        writeDepositReportComment(target, now);
+        return new ReportResponse(claimId, ClaimStatus.REPORTED, now, OrderSummary.from(order));
+    }
 
-        // 진 요청. 앞 요청이 커밋한 뒤 product 락을 얻었으므로 지금 읽으면 그 결과가 보인다
+    // 신고가 바뀌지 않은 경우. 같은 버튼을 먼저 누른 요청이 이미 처리했거나, 마감이 지났거나, 상태가 다르다.
+    // 앞 요청이 커밋한 뒤에 product 락을 얻었으므로 지금 읽으면 그 결과가 보인다
+    private ReportResponse answerReportAlreadyHandled(Long claimId) {
         Claim claim = findClaim(claimId);
         ClaimStatus status = claim.getStatus();
         if (status == ClaimStatus.REPORTED || status == ClaimStatus.CONFIRMED) {
@@ -96,14 +102,20 @@ public class DepositService {
         lockProduct(target);
         LocalDateTime now = now();
 
-        if (claimRepository.confirm(claimId, now) == 1) {
-            if (productRepository.markSold(target.productId(), claimId) != 1) {
-                throw new IllegalStateException("상품 " + target.productId() + "을 판매 완료로 바꾸지 못함");
-            }
-            writeThanksComment(target, now);
-            return new ConfirmResponse(claimId, ClaimStatus.CONFIRMED, now);
+        // 조건부 UPDATE: REPORTED일 때만 CONFIRMED로 바뀐다
+        boolean confirmedNow = claimRepository.confirm(claimId, now) == 1;
+        if (!confirmedNow) {
+            return answerConfirmAlreadyHandled(claimId);
         }
+        if (productRepository.markSold(target.productId(), claimId) != 1) {
+            throw new IllegalStateException("상품 " + target.productId() + "을 판매 완료로 바꾸지 못함");
+        }
+        writeThanksComment(target, now);
+        return new ConfirmResponse(claimId, ClaimStatus.CONFIRMED, now);
+    }
 
+    // 확인이 바뀌지 않은 경우. 이미 확인했으면 처음 확인한 시각을 그대로 돌려준다 (중복 클릭)
+    private ConfirmResponse answerConfirmAlreadyHandled(Long claimId) {
         Claim claim = findClaim(claimId);
         if (claim.getStatus() == ClaimStatus.CONFIRMED) {
             return new ConfirmResponse(claimId, ClaimStatus.CONFIRMED, claim.getConfirmedAt());
@@ -119,14 +131,19 @@ public class DepositService {
         lockProduct(target);
         LocalDateTime now = now();
 
-        if (claimRepository.reject(claimId, now) == 1) {
-            // 만료와 같은 승계 로직 (06 문서 AC-9)
-            RejectResponse.NextClaim nextClaim = claimService.releaseEndedClaim(target.productId(), target.postId(),
-                    claimId, target.buyerId(), now).map(RejectResponse.NextClaim::from).orElse(null);
-            return new RejectResponse(claimId, ClaimStatus.REJECTED, nextClaim);
+        // 조건부 UPDATE: REPORTED일 때만 REJECTED로 바뀐다
+        boolean rejectedNow = claimRepository.reject(claimId, now) == 1;
+        if (!rejectedNow) {
+            return answerRejectAlreadyHandled(claimId);
         }
+        // 입금 기한이 지나 만료됐을 때와 같은 로직으로 다음 순번 댓글에 당첨을 넘긴다 (06 문서 AC-9)
+        RejectResponse.NextClaim nextClaim = claimService.releaseEndedClaim(target.productId(), target.postId(),
+                claimId, target.buyerId(), now).map(RejectResponse.NextClaim::from).orElse(null);
+        return new RejectResponse(claimId, ClaimStatus.REJECTED, nextClaim);
+    }
 
-        // 다시 누른 요청은 승계를 또 하지 않는다 (05 문서 AC-19). 그 사이 승계된 claim은 피드에서 본다
+    // 다시 누른 요청은 당첨을 또 넘기지 않는다 (05 문서 AC-19). 그 사이 넘겨진 당첨은 피드에서 본다
+    private RejectResponse answerRejectAlreadyHandled(Long claimId) {
         if (findClaim(claimId).getStatus() == ClaimStatus.REJECTED) {
             return new RejectResponse(claimId, ClaimStatus.REJECTED, null);
         }
