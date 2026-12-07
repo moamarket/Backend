@@ -28,6 +28,7 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
@@ -38,6 +39,7 @@ import org.springframework.transaction.annotation.Transactional;
 // 스냅샷이 잡혀 락 뒤의 일반 SELECT가 방금 커밋된 주문, 배송지 변경을 못 본다 (05 테스트 계획 4장).
 // 락 뒤에 읽는 값이 늘 최신 커밋이어야 진 요청이 200과 같은 주문을 돌려준다 (notes 7번)
 @Service
+@RequiredArgsConstructor
 public class DepositService {
 
     public static final String THANKS_MESSAGE = "구매감사합니다. 예쁘게 포장해서 전달드릴게요 💓";
@@ -53,23 +55,6 @@ public class DepositService {
     private final PurchaseOrderRepository purchaseOrderRepository;
     private final RemoteAreaZipCodes remoteAreaZipCodes;
     private final ClaimService claimService;
-
-    public DepositService(Clock clock, ClaimRepository claimRepository, ProductRepository productRepository,
-            SalePostRepository salePostRepository, CommentRepository commentRepository,
-            UserRepository userRepository, AddressRepository addressRepository,
-            PurchaseOrderRepository purchaseOrderRepository, RemoteAreaZipCodes remoteAreaZipCodes,
-            ClaimService claimService) {
-        this.clock = clock;
-        this.claimService = claimService;
-        this.claimRepository = claimRepository;
-        this.productRepository = productRepository;
-        this.salePostRepository = salePostRepository;
-        this.commentRepository = commentRepository;
-        this.userRepository = userRepository;
-        this.addressRepository = addressRepository;
-        this.purchaseOrderRepository = purchaseOrderRepository;
-        this.remoteAreaZipCodes = remoteAreaZipCodes;
-    }
 
     // 한 트랜잭션으로 신고, 주문 스냅샷, DEPOSIT_REPORT 댓글 (05 문서 AC-4). 외부 호출은 없다
     @Transactional(isolation = Isolation.READ_COMMITTED)
