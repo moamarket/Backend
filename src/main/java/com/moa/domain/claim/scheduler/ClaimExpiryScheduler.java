@@ -2,6 +2,7 @@ package com.moa.domain.claim.scheduler;
 
 import com.moa.domain.claim.service.ClaimExpiryService;
 import java.util.List;
+import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataAccessException;
@@ -12,6 +13,7 @@ import org.springframework.transaction.TransactionException;
 // 만료와 승계는 이 스케줄러만 한다. 피드 조회는 쓰기를 하지 않는다 (06 문서 Q-3 A, 정수 확인 전).
 // 서버 1대 전제라 중복 실행 방지(ShedLock)는 없다. 겹쳐 돌아도 조건부 UPDATE로 한 번만 바뀐다 (AC-4)
 @Component
+@RequiredArgsConstructor
 public class ClaimExpiryScheduler {
 
     // 한 번에 읽는 수. 1초마다 도니 초당 이만큼까지 처리한다
@@ -20,10 +22,6 @@ public class ClaimExpiryScheduler {
     private static final Logger log = LoggerFactory.getLogger(ClaimExpiryScheduler.class);
 
     private final ClaimExpiryService claimExpiryService;
-
-    public ClaimExpiryScheduler(ClaimExpiryService claimExpiryService) {
-        this.claimExpiryService = claimExpiryService;
-    }
 
     // 앞 실행이 끝나고 1초 뒤. moa.scheduler.enabled=false면 자동 실행이 꺼지고 테스트가 직접 부른다
     @Scheduled(fixedDelay = 1000)

@@ -8,6 +8,7 @@ import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Optional;
+import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
@@ -16,20 +17,13 @@ import org.springframework.transaction.annotation.Transactional;
 // 5분 만료 (06 문서 AC-2~AC-8). 타이머를 메모리에 두지 않고 DB의 deadline_at만 본다.
 // 서버가 꺼져 있던 동안 지난 마감도 다음 실행에서 그대로 처리된다 (AC-6)
 @Service
+@RequiredArgsConstructor
 public class ClaimExpiryService {
 
     private final Clock clock;
     private final ClaimRepository claimRepository;
     private final ProductRepository productRepository;
     private final ClaimService claimService;
-
-    public ClaimExpiryService(Clock clock, ClaimRepository claimRepository, ProductRepository productRepository,
-            ClaimService claimService) {
-        this.clock = clock;
-        this.claimRepository = claimRepository;
-        this.productRepository = productRepository;
-        this.claimService = claimService;
-    }
 
     // 고르는 데만 쓴다. 실제 만료 여부는 expire의 조건부 UPDATE가 락 뒤의 시각으로 다시 판단한다
     @Transactional(readOnly = true)

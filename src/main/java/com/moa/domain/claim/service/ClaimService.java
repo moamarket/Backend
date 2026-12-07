@@ -17,6 +17,7 @@ import com.moa.domain.user.repository.UserRepository;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
+import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -24,6 +25,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
+@RequiredArgsConstructor
 public class ClaimService {
 
     private static final Pageable FIRST_ONLY = PageRequest.of(0, 1);
@@ -36,17 +38,6 @@ public class ClaimService {
     private final CommentRepository commentRepository;
     private final SalePostRepository salePostRepository;
     private final UserRepository userRepository;
-
-    public ClaimService(ClaimRepository claimRepository, PurchaseQuotaRepository purchaseQuotaRepository,
-            ProductRepository productRepository, CommentRepository commentRepository,
-            SalePostRepository salePostRepository, UserRepository userRepository) {
-        this.claimRepository = claimRepository;
-        this.purchaseQuotaRepository = purchaseQuotaRepository;
-        this.productRepository = productRepository;
-        this.commentRepository = commentRepository;
-        this.salePostRepository = salePostRepository;
-        this.userRepository = userRepository;
-    }
 
     // 아래 두 메서드는 부르는 쪽이 이미 product 행을 FOR UPDATE로 잡고 있어야 한다. 그래서 새 트랜잭션을 열지 않고 꼭 이어받는다.
     // 순서: product(이미 잠금) -> purchase_quota(acquireQuota) -> 댓글 INSERT(부르는 쪽) -> claim INSERT, product UPDATE(win).
