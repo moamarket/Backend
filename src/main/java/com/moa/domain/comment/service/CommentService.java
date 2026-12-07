@@ -34,33 +34,48 @@ public class CommentService {
     private final UserRepository userRepository;
     private final ClaimService claimService;
 
-    // 댓글 저장과 당첨 판정은 한 트랜잭션 (04 문서 AC-7). 외부 호출은 없고 DB 작업만 한다
+    // 댓글 저장과 당첨 판정은 한 트랜잭션 (04 문서 AC-7). 외부 호출은 없고 DB 작업만 한다.
+    // 읽는 순서: 글 확인 -> 내용이 "번호 + 상품명"과 정확히 맞는지 -> 안 맞으면 일반 댓글, 맞으면 주문 댓글
     @Transactional
     public CommentCreateResponse createComment(Long userId, Long postId, String content) {
+        SalePost post = findCommentablePost(postId);
+        User user = userRepository.getReferenceById(userId);
+
+        Optional<ProductKey> orderTarget = findOrderTarget(post, userId, content);
+        if (orderTarget.isEmpty()) {
+            return saveNormalComment(post, user, content);
+        }
+        return saveOrderComment(post, user, orderTarget.get(), content);
+    }
+
+    // 열기 전 글은 없는 글과 같게 404, 닫힌 글은 새 댓글을 받지 않는다 (03 문서 Q-2 A)
+    private SalePost findCommentablePost(Long postId) {
         SalePost post = salePostRepository.findById(postId)
                 .orElseThrow(() -> new ApiException(ErrorCode.POST_NOT_FOUND));
-        // 열기 전 글은 없는 글과 같게 404, 닫힌 글은 새 댓글을 받지 않는다 (03 문서 Q-2 A)
         if (post.getStatus() == PostStatus.DRAFT) {
             throw new ApiException(ErrorCode.POST_NOT_FOUND);
         }
         if (post.getStatus() == PostStatus.CLOSED) {
             throw new ApiException(ErrorCode.POST_CLOSED);
         }
-        User user = userRepository.getReferenceById(userId);
+        return post;
+    }
 
-        Optional<ProductKey> matched = findOrderTarget(post, userId, content);
-        if (matched.isEmpty()) {
-            Comment comment = commentRepository.save(Comment.normal(post, user, content, now()));
-            return CommentCreateResponse.of(comment, null, null);
-        }
+    private CommentCreateResponse saveNormalComment(SalePost post, User user, String content) {
+        Comment comment = commentRepository.save(Comment.normal(post, user, content, now()));
+        return CommentCreateResponse.of(comment, null, null);
+    }
 
+    // 선착순 판정. 순서가 중요하다: 상품 잠금 -> 시각 -> 구매 한도 -> 댓글 저장 -> 당첨
+    private CommentCreateResponse saveOrderComment(SalePost post, User user, ProductKey target, String content) {
         // 상품 행을 먼저 잠그고 나서 댓글을 넣는다. 댓글 INSERT가 FK 검사로 상품 행에 공유 락을 먼저 잡으면,
         // 여러 요청이 공유 락을 쥔 채 서로의 배타 락을 기다려 데드락이 난다
-        Product product = productRepository.findByIdForUpdate(matched.get().productId())
+        Product product = productRepository.findByIdForUpdate(target.productId())
                 .orElseThrow(() -> new ApiException(ErrorCode.POST_NOT_FOUND));
         // 시각은 락을 잡은 뒤에 읽는다. 락 대기만큼 5분이 줄어들지 않고, 댓글 시각이 당첨 순서와 맞는다
         LocalDateTime now = now();
-        boolean quotaAcquired = claimService.acquireQuota(product, postId, userId);
+        // 글 하나에 한 사람이 동시에 가질 수 있는 당첨 수(5개) 안에서 한 칸을 얻었나
+        boolean quotaAcquired = claimService.acquireQuota(product, post.getId(), user.getId());
         // 기다릴 락을 모두 잡은 뒤 넣는다. 댓글이 id를 받고 커밋되기까지 기다림이 없어서
         // 작은 id 댓글이 큰 id 댓글보다 한참 늦게 커밋되는 일을 줄인다 (피드 afterId 누락 방지)
         Comment comment = commentRepository.save(Comment.order(post, user, product, content, now));
