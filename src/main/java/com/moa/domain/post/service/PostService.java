@@ -25,12 +25,14 @@ import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
+import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 // 이미지 키 확인(저장소 조회)은 컨트롤러에서 이 서비스를 부르기 전에 끝낸다. 트랜잭션 안에는 DB 작업만 둔다
 @Service
+@RequiredArgsConstructor
 public class PostService {
 
     private final UserRepository userRepository;
@@ -38,16 +40,6 @@ public class PostService {
     private final PostImageRepository postImageRepository;
     private final ProductRepository productRepository;
     private final ImageStorage imageStorage;
-
-    public PostService(UserRepository userRepository, SalePostRepository salePostRepository,
-            PostImageRepository postImageRepository, ProductRepository productRepository,
-            ImageStorage imageStorage) {
-        this.userRepository = userRepository;
-        this.salePostRepository = salePostRepository;
-        this.postImageRepository = postImageRepository;
-        this.productRepository = productRepository;
-        this.imageStorage = imageStorage;
-    }
 
     // 글, 사진, 상품은 한 트랜잭션. 상품 하나라도 실패하면 글도 안 생긴다 (03 문서 AC-1)
     @Transactional
