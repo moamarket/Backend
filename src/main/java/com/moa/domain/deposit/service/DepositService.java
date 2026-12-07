@@ -70,9 +70,7 @@ public class DepositService {
 
         if (claimRepository.report(claimId, buyerId, now) == 1) {
             PurchaseOrder order = createOrder(target, price, now);
-            commentRepository.save(Comment.depositReport(salePostRepository.getReferenceById(target.postId()),
-                    userRepository.getReferenceById(buyerId), commentRepository.getReferenceById(target.commentId()),
-                    now));
+            writeDepositReportComment(target, now);
             return new ReportResponse(claimId, ClaimStatus.REPORTED, now, OrderSummary.from(order));
         }
 
@@ -102,9 +100,7 @@ public class DepositService {
             if (productRepository.markSold(target.productId(), claimId) != 1) {
                 throw new IllegalStateException("상품 " + target.productId() + "을 판매 완료로 바꾸지 못함");
             }
-            commentRepository.save(Comment.system(salePostRepository.getReferenceById(target.postId()),
-                    userRepository.getReferenceById(sellerId), commentRepository.getReferenceById(target.commentId()),
-                    THANKS_MESSAGE, now));
+            writeThanksComment(target, now);
             return new ConfirmResponse(claimId, ClaimStatus.CONFIRMED, now);
         }
 
@@ -173,6 +169,22 @@ public class DepositService {
                 : post.getShippingFee();
         return purchaseOrderRepository.save(PurchaseOrder.snapshot(claimRepository.getReferenceById(target.claimId()),
                 buyer, address, price, shippingFee, now));
+    }
+
+    // 구매자의 당첨 댓글 아래에 "입금완료" 댓글을 단다. 작성자는 구매자
+    private void writeDepositReportComment(ClaimTarget target, LocalDateTime now) {
+        SalePost post = salePostRepository.getReferenceById(target.postId());
+        User buyer = userRepository.getReferenceById(target.buyerId());
+        Comment winnerComment = commentRepository.getReferenceById(target.commentId());
+        commentRepository.save(Comment.depositReport(post, buyer, winnerComment, now));
+    }
+
+    // 구매자의 당첨 댓글 아래에 감사 댓글을 단다. 작성자는 판매자
+    private void writeThanksComment(ClaimTarget target, LocalDateTime now) {
+        SalePost post = salePostRepository.getReferenceById(target.postId());
+        User seller = userRepository.getReferenceById(target.sellerId());
+        Comment winnerComment = commentRepository.getReferenceById(target.commentId());
+        commentRepository.save(Comment.system(post, seller, winnerComment, THANKS_MESSAGE, now));
     }
 
     private Product lockProduct(ClaimTarget target) {
