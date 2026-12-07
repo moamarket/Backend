@@ -29,12 +29,7 @@ public class MeService {
         AddressResponse defaultAddress = addressRepository.findByUserIdAndIsDefaultTrue(userId)
                 .map(AddressResponse::from)
                 .orElse(null);
-        SellerProfileResponse sellerProfile = null;
-        if (user.getRole() == Role.SELLER) {
-            sellerProfile = sellerProfileRepository.findById(userId)
-                    .map(SellerProfileResponse::from)
-                    .orElse(null);
-        }
+        SellerProfileResponse sellerProfile = findSellerProfile(user);
         return new MeResponse(user.getId(), user.getLoginId(), user.getRole(), user.getNickname(),
                 user.getRealName(), user.getPhone(), defaultAddress, sellerProfile);
     }
@@ -46,5 +41,15 @@ public class MeService {
                 .orElseThrow(() -> new IllegalStateException("판매자 계좌가 없음: " + userId));
         sellerProfile.changeAccount(request.bankName(), request.accountNumber(), request.accountHolder());
         return SellerProfileResponse.from(sellerProfile);
+    }
+
+    // 판매자만 계좌가 있다. 구매자는 null이고 응답에서 빠진다
+    private SellerProfileResponse findSellerProfile(User user) {
+        if (user.getRole() != Role.SELLER) {
+            return null;
+        }
+        return sellerProfileRepository.findById(user.getId())
+                .map(SellerProfileResponse::from)
+                .orElse(null);
     }
 }
