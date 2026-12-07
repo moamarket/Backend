@@ -33,11 +33,16 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
-// 입금완료 신고, 판매자 입금확인, 입금 안 됨 (05 문서).
-// 모든 동작은 product 행 FOR UPDATE를 먼저 잡고 claim을 조건부 UPDATE한다 (claim-implementation-notes 4번).
-// 격리 수준은 READ COMMITTED. 잠글 상품 id를 알려고 락 전에 claim을 한 번 읽는데, REPEATABLE READ면 그 순간
-// 스냅샷이 잡혀 락 뒤의 일반 SELECT가 방금 커밋된 주문, 배송지 변경을 못 본다 (05 테스트 계획 4장).
-// 락 뒤에 읽는 값이 늘 최신 커밋이어야 진 요청이 200과 같은 주문을 돌려준다 (notes 7번)
+// 구매자의 [입금완료], 판매자의 [입금확인]과 [입금 안 됨]을 처리한다 (05 문서).
+//
+// 세 메서드는 같은 순서로 읽으면 된다.
+// 1. 당첨(claim)을 찾고 요청한 사람이 당사자인지 본다
+// 2. 상품(product) 행을 FOR UPDATE로 잠근다. 같은 상품에 대한 요청은 여기서 한 줄로 선다
+// 3. claim을 조건부 UPDATE한다. 바뀐 행이 1이면 이 요청이 처리하고, 0이면 이미 처리된 결과를 돌려준다
+//
+// 격리 수준을 READ COMMITTED로 바꾼 이유: 잠글 상품 id를 알려고 락 전에 claim을 한 번 읽는다.
+// MySQL 기본값인 REPEATABLE READ면 그 첫 읽기 때 스냅샷이 고정돼서, 락을 기다린 뒤에도 앞 요청이
+// 방금 커밋한 주문을 못 본다. READ COMMITTED는 읽을 때마다 최신 커밋을 본다 (05 테스트 계획 4장)
 @Service
 @RequiredArgsConstructor
 public class DepositService {
