@@ -22,3 +22,6 @@ out/
 
 ### 업로드한 이미지 (D-17, 로컬 디스크) ###
 uploads/
+
+### oh-my-claudecode 상태 파일 ###
+.omc/

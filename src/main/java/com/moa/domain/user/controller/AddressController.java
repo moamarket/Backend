@@ -6,6 +6,7 @@ import com.moa.domain.user.dto.response.AddressResponse;
 import com.moa.domain.user.service.AddressService;
 import jakarta.validation.Valid;
 import java.util.List;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -21,13 +22,10 @@ import org.springframework.web.bind.annotation.RestController;
 // 경로에 userId가 없다. 사용자는 세션에서 꺼내므로 남의 배송지 목록을 요청할 방법이 없다
 @RestController
 @RequestMapping("/api/me/addresses")
+@RequiredArgsConstructor
 public class AddressController {
 
     private final AddressService addressService;
-
-    public AddressController(AddressService addressService) {
-        this.addressService = addressService;
-    }
 
     @GetMapping
     public List<AddressResponse> getAddresses(@AuthenticationPrincipal Long userId) {
