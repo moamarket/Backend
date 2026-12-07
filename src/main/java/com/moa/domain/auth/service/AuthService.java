@@ -14,26 +14,20 @@ import com.moa.domain.user.repository.UserRepository;
 import com.moa.global.error.ApiException;
 import com.moa.global.error.ErrorCode;
 import java.time.LocalDateTime;
+import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
+@RequiredArgsConstructor
 public class AuthService {
 
     private final UserRepository userRepository;
     private final SellerProfileRepository sellerProfileRepository;
     private final AddressRepository addressRepository;
     private final PasswordEncoder passwordEncoder;
-
-    public AuthService(UserRepository userRepository, SellerProfileRepository sellerProfileRepository,
-            AddressRepository addressRepository, PasswordEncoder passwordEncoder) {
-        this.userRepository = userRepository;
-        this.sellerProfileRepository = sellerProfileRepository;
-        this.addressRepository = addressRepository;
-        this.passwordEncoder = passwordEncoder;
-    }
 
     // users와 기본 배송지는 한 트랜잭션. 하나라도 실패하면 둘 다 안 생긴다
     @Transactional

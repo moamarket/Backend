@@ -4,6 +4,7 @@ import com.moa.domain.user.entity.User;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.util.List;
+import lombok.RequiredArgsConstructor;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -15,16 +16,11 @@ import org.springframework.stereotype.Component;
 
 // 인증이 끝난 회원을 서버 세션에 로그인 상태로 저장한다 (D-16)
 @Component
+@RequiredArgsConstructor
 public class SessionLoginHandler {
 
     private final SecurityContextRepository securityContextRepository;
     private final CsrfTokenRepository csrfTokenRepository;
-
-    public SessionLoginHandler(SecurityContextRepository securityContextRepository,
-            CsrfTokenRepository csrfTokenRepository) {
-        this.securityContextRepository = securityContextRepository;
-        this.csrfTokenRepository = csrfTokenRepository;
-    }
 
     public void login(User user, HttpServletRequest request, HttpServletResponse response) {
         // 세션 고정 방지. 로그인 전 세션이 있으면 id를 새로 바꿔 예전 id를 못 쓰게 한다

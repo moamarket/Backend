@@ -10,20 +10,17 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.Optional;
+import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 // 로그인된 요청마다 DB의 status를 다시 본다. 세션에 예전 상태가 남아 있어도 정지 즉시 막힌다 (D-16)
+@RequiredArgsConstructor
 public class ActiveUserFilter extends OncePerRequestFilter {
 
     private final UserRepository userRepository;
     private final JsonErrorWriter jsonErrorWriter;
-
-    public ActiveUserFilter(UserRepository userRepository, JsonErrorWriter jsonErrorWriter) {
-        this.userRepository = userRepository;
-        this.jsonErrorWriter = jsonErrorWriter;
-    }
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
