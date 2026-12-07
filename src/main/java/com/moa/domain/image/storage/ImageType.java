@@ -2,8 +2,12 @@ package com.moa.domain.image.storage;
 
 import java.util.Arrays;
 import java.util.Optional;
+import lombok.Getter;
+import lombok.RequiredArgsConstructor;
 
 // 형식은 파일 앞부분 바이트(매직 넘버)로 판단한다. 파일 이름과 Content-Type은 클라이언트가 마음대로 바꿀 수 있어서
+@Getter
+@RequiredArgsConstructor
 public enum ImageType {
     JPEG("jpg", "image/jpeg"),
     PNG("png", "image/png"),
@@ -18,19 +22,6 @@ public enum ImageType {
 
     private final String extension;
     private final String mediaType;
-
-    ImageType(String extension, String mediaType) {
-        this.extension = extension;
-        this.mediaType = mediaType;
-    }
-
-    public String getExtension() {
-        return extension;
-    }
-
-    public String getMediaType() {
-        return mediaType;
-    }
 
     public static Optional<ImageType> detect(byte[] header) {
         if (startsWith(header, 0, JPEG_MAGIC)) {

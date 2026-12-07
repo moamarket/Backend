@@ -13,12 +13,14 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.regex.Pattern;
+import lombok.RequiredArgsConstructor;
 import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
 // 이미지는 글보다 먼저 올리고 키만 받는다 (03 문서 Q-3 A). DB 트랜잭션은 쓰지 않는다
 @Service
+@RequiredArgsConstructor
 public class ImageService {
 
     // UUID + 확장자. 서버가 정한 이름만 받아서 경로 조작과 추측을 막는다
@@ -27,11 +29,6 @@ public class ImageService {
 
     private final ImageStorage imageStorage;
     private final ImageProperties properties;
-
-    public ImageService(ImageStorage imageStorage, ImageProperties properties) {
-        this.imageStorage = imageStorage;
-        this.properties = properties;
-    }
 
     public ImageUploadResponse upload(MultipartFile file) {
         if (file.getSize() > properties.maxFileSize().toBytes()) {
