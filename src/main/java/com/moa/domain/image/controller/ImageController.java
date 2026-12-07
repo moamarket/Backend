@@ -4,6 +4,7 @@ import com.moa.domain.image.dto.response.ImageUploadResponse;
 import com.moa.domain.image.service.ImageService.StoredImage;
 import com.moa.domain.image.service.ImageService;
 import java.time.Duration;
+import lombok.RequiredArgsConstructor;
 import org.springframework.core.io.Resource;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
@@ -18,13 +19,10 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
 @RestController
+@RequiredArgsConstructor
 public class ImageController {
 
     private final ImageService imageService;
-
-    public ImageController(ImageService imageService) {
-        this.imageService = imageService;
-    }
 
     @PostMapping("/api/images")
     @ResponseStatus(HttpStatus.CREATED)
