@@ -24,12 +24,14 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 // 읽기만 한다. 만료, 승계 같은 쓰기는 일으키지 않는다 (04 문서 3장). 폴링이 몰려도 락을 만들지 않는다
 @Service
+@RequiredArgsConstructor
 public class FeedService {
 
     public static final int COMMENT_PAGE_SIZE = 100;
@@ -41,15 +43,6 @@ public class FeedService {
     private final ProductRepository productRepository;
     private final ClaimRepository claimRepository;
     private final CommentRepository commentRepository;
-
-    public FeedService(Clock clock, SalePostRepository salePostRepository, ProductRepository productRepository,
-            ClaimRepository claimRepository, CommentRepository commentRepository) {
-        this.clock = clock;
-        this.salePostRepository = salePostRepository;
-        this.productRepository = productRepository;
-        this.claimRepository = claimRepository;
-        this.commentRepository = commentRepository;
-    }
 
     // 비로그인이면 viewerId가 null. 한 트랜잭션 안의 조회는 같은 스냅샷을 봐서 상품 상태와 댓글이 서로 어긋나지 않는다
     @Transactional(readOnly = true)

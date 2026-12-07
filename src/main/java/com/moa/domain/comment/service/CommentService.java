@@ -19,10 +19,12 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.Optional;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
+@RequiredArgsConstructor
 public class CommentService {
 
     private final Clock clock;
@@ -31,16 +33,6 @@ public class CommentService {
     private final CommentRepository commentRepository;
     private final UserRepository userRepository;
     private final ClaimService claimService;
-
-    public CommentService(Clock clock, SalePostRepository salePostRepository, ProductRepository productRepository,
-            CommentRepository commentRepository, UserRepository userRepository, ClaimService claimService) {
-        this.clock = clock;
-        this.salePostRepository = salePostRepository;
-        this.productRepository = productRepository;
-        this.commentRepository = commentRepository;
-        this.userRepository = userRepository;
-        this.claimService = claimService;
-    }
 
     // 댓글 저장과 당첨 판정은 한 트랜잭션 (04 문서 AC-7). 외부 호출은 없고 DB 작업만 한다
     @Transactional
