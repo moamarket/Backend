@@ -47,4 +47,4 @@
 ## 직접 해 볼 것
 
 - `AddressRepository.changeDefault` 주석을 읽고, 대상이 남의 배송지일 때 무슨 일이 생기는지, 서비스의 어느 줄이 그걸 막는지 찾기
-- `AddressConcurrencyTest`에서 "동시에 11번째 추가" 같은 테스트를 찾아, `lockUser` 줄을 지우면 왜 실패하는지 말해 보기 (실제로 지우고 돌려 봐도 좋다. 확인 뒤 되돌리기)
+- `AddressConcurrencyTest`에서 "C-06 9개일 때 동시에 2개 추가" 테스트를 찾아, `lockUser` 줄을 지우면 왜 실패하는지 말해 보기 (실제로 지우고 돌려 봐도 좋다. 확인 뒤 되돌리기)
