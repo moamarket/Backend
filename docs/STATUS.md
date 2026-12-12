@@ -38,6 +38,6 @@
 - 로컬 MySQL은 compose로 **3307** 포트 (정수 맥에 다른 MySQL이 3306을 씀). 접속 `localhost:3307`, `moa` / `moa`.
 
 ## 다음 할 일
-1. 프론트 화면 구현. React + Vite SPA, 네이버 블로그 닮은 화면 (D-45, ADR-010). 8단계 순서는 `docs/research/04-frontend-uiux-and-framework.md` 3장 기준, 모두 목데이터 (D-42)
+1. 프론트 화면 구현. React + Vite SPA, 네이버 블로그 닮은 화면 (D-45, ADR-010). 8단계 순서는 `docs/research/04-frontend-uiux-and-framework.md` 6장, 모두 목데이터 (D-42)
 2. 나중에: API 연결, 부하 테스트(k6)로 폴링과 락 한계 측정
 3. 배포 전: 도서산간 우편번호 목록 채우기 (`src/main/resources/remote-area-zip-codes.csv`, 지금은 제주, 울릉만), Flyway(D-36), S3(ADR-009)
