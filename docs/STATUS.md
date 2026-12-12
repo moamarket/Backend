@@ -40,4 +40,5 @@
 ## 다음 할 일
 1. 프론트 화면 구현. React + Vite SPA, 네이버 블로그 닮은 화면 (D-45, ADR-010). 8단계 순서는 `docs/research/04-frontend-uiux-and-framework.md` 6장, 모두 목데이터 (D-42)
 2. 나중에: API 연결, 부하 테스트(k6)로 폴링과 락 한계 측정
-3. 배포 전: 도서산간 우편번호 목록 채우기 (`src/main/resources/remote-area-zip-codes.csv`, 지금은 제주, 울릉만), Flyway(D-36), S3(ADR-009)
+3. 배포 (D-46, ADR-011): Vercel + EC2 docker compose. 설정 파일과 정수가 할 일은 `docs/research/05-deploy.md` 7, 8장
+4. 배포 전: 도서산간 우편번호 목록 채우기 (`src/main/resources/remote-area-zip-codes.csv`, 지금은 제주, 울릉만), Flyway(D-36), S3(ADR-009)
