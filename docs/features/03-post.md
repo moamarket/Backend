@@ -44,14 +44,14 @@
 | POST | `/api/images` | multipart `file` | 201, imageKey, url |
 | POST | `/api/posts` | title, content, imageKeys[], products[{itemNo, name, price}] | 201, postId, status |
 | PUT | `/api/posts/{postId}` | title, content, imageKeys[], products[{itemNo, name, price}] (생략 가능) | 200, 글 상세 |
-
-- PUT의 products: DRAFT일 때만 보낼 수 있고, 보내면 상품을 통째로 바꿈(productId가 바뀜). OPEN, CLOSED 글에 보내면 409 `PRODUCTS_LOCKED`라 제목, 본문, 사진만 고칠 땐 products를 빼고 보냄 (Q-1 A)
 | POST | `/api/posts/{postId}/open` | 없음 | 200, status, openedAt |
 | POST | `/api/posts/{postId}/close` | 없음 (Q-2에서 A를 고를 때만) | 200, status |
-| GET | `/api/posts/{postId}` | 없음 | 200, postId, title, content, status, openedAt, sellerNickname, images[{url, sortOrder}], products[{productId, itemNo, name, price, status}], shippingFee, remoteShippingFee |
+| GET | `/api/posts/{postId}` | 없음 | 200, postId, title, content, status, openedAt, sellerNickname, images[{imageKey, url, sortOrder}], products[{productId, itemNo, name, price, status}], shippingFee, remoteShippingFee |
 | GET | `/api/me/posts` | 없음 | 200, [postId, title, status, openedAt, productCount] |
 | GET | `/images/{imageKey}` | 없음 | 이미지 파일 (정적 서빙) |
 
+- PUT의 products: DRAFT일 때만 보낼 수 있고, 보내면 상품을 통째로 바꿈(productId가 바뀜). OPEN, CLOSED 글에 보내면 409 `PRODUCTS_LOCKED`라 제목, 본문, 사진만 고칠 땐 products를 빼고 보냄 (Q-1 A)
+- 상세 응답 images의 imageKey: PUT의 imageKeys는 사진 목록을 통째로 바꾸므로, 수정 화면이 기존 사진 키를 그대로 다시 보내려고 같이 줌. url에서 키를 잘라 쓰면 저장소를 S3, CDN으로 옮길 때 깨짐 (정수 결정, 2026-12-13)
 - 오픈을 PUT 수정과 따로 둔 이유: 상태 전이(DRAFT에서 OPEN)를 한 곳에서만 일어나게 하려고.
 - 판매자는 세션에서 꺼낸다. 요청 본문의 sellerId는 받지 않는다.
 - 댓글 목록과 당첨 상태는 [04-order-claim.md](04-order-claim.md)의 피드 API에서 받는다.
