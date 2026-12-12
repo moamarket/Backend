@@ -1,0 +1,12 @@
+# 운영 프로필 (ADR-011). DB 주소와 계정은 compose의 SPRING_DATASOURCE_* 환경변수로 받는다
+server:
+  servlet:
+    session:
+      cookie:
+        # 브라우저와 Vercel 사이는 https라 쿠키를 https에서만 보낸다
+        secure: true
+
+moa:
+  image:
+    # compose 볼륨이 붙는 폴더 (ADR-009)
+    dir: /app/uploads
